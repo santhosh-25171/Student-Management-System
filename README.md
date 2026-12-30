@@ -198,16 +198,102 @@ Team members submit Pull Requests to merge their completed work into the `main` 
 
 ## Docker Deployment
 
-Docker will be used to containerize the frontend, backend and database services.
+The frontend, backend and MongoDB services are containerized using Docker and Docker Compose.
 
-The Docker setup will include:
+### Live URLs & Port Mapping
 
-- Frontend container
-- Backend container
-- MongoDB container
-- Docker Compose configuration
+| Service | Container | Host URL | Port Mapping (`host:container`) |
+|---|---|---|---|
+| Frontend (Nginx) | `sms-frontend` | `http://localhost:3000` | `3000:80` |
+| Backend (Express API) | `sms-backend` | `http://localhost:5000` | `5000:5000` |
+| MongoDB | `student-mongodb` | `mongodb://127.0.0.1:27017` | `27017:27017` |
 
-Docker build and deployment instructions will be added after integration is completed and tested.
+### Option 1: Run Everything with Docker Compose (Recommended)
+
+```bash
+# Build images and start MongoDB, backend and frontend
+docker compose up -d --build
+
+# Seed the 24 sample students (run once on a fresh database)
+cd backend
+npm install
+npm run seed
+cd ..
+
+# Check running containers and logs
+docker compose ps
+docker compose logs backend
+docker compose logs frontend
+
+# Stop all containers (database data stays saved in the volume)
+docker compose down
+```
+
+### Option 2: Build and Run Individually
+
+```bash
+# Build images
+docker build -t sms-backend ./backend
+docker build -t sms-frontend ./frontend
+
+# Verify images exist
+docker images
+
+# Run MongoDB container
+docker run -d --name student-mongodb -p 27017:27017 -v student_mongo_data:/data/db mongo:7
+
+# Run backend container
+docker run -d --name sms-backend -p 5000:5000 \
+  -e PORT=5000 \
+  -e MONGO_URI=mongodb://host.docker.internal:27017/student_management \
+  -e CLIENT_URL=http://localhost:3000,http://localhost:5173,http://localhost:8080 \
+  sms-backend
+
+# Run frontend container
+docker run -d --name sms-frontend -p 3000:80 sms-frontend
+
+# Verify status and logs
+docker ps
+docker logs sms-backend
+docker logs sms-frontend
+```
+
+### Change Port Mapping
+
+To expose the frontend on another host port (for example, `8080` → container port `80`), update `"3000:80"` to `"8080:80"` in `docker-compose.yml` and run `docker compose up -d`, or re-run the container:
+
+```bash
+docker rm -f sms-frontend
+docker run -d --name sms-frontend -p 8080:80 sms-frontend
+```
+
+*(If you change the backend host port from `5000`, rebuild `sms-frontend` with `--build-arg VITE_API_URL=http://localhost:<new-port>/api`.)*
+
+### Docker Hub Images
+
+Published images:
+
+- `santhosh25171/sms-backend:latest`
+- `santhosh25171/sms-frontend:latest`
+
+Pull from Docker Hub:
+
+```bash
+docker pull santhosh25171/sms-backend:latest
+docker pull santhosh25171/sms-frontend:latest
+```
+
+To push updated images manually:
+
+```bash
+docker login -u santhosh25171
+docker tag sms-backend:latest santhosh25171/sms-backend:latest
+docker tag sms-frontend:latest santhosh25171/sms-frontend:latest
+docker push santhosh25171/sms-backend:latest
+docker push santhosh25171/sms-frontend:latest
+```
+
+Automated builds and pushes are configured via GitHub Actions in `.github/workflows/docker-publish.yml` (requires repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`).
 
 ## Project Team
 
@@ -222,9 +308,9 @@ Developed as a team project with four members.
 
 ## Project Status
 
-**Development in progress.**
+**Completed and containerized.**
 
-The frontend, backend, database integration and Docker deployment will be completed and tested as part of the project development process.
+The frontend, backend, MongoDB database (with seed script and docs), Docker Compose stack and Docker Hub images are all set up and tested.
 
 ## License
 
